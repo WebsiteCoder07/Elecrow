@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VESPER BAY — The City Never Sleeps</title>
+<style>
+  :root{
+    --accent:#ffb300; --accent2:#35c4ff; --panel:rgba(10,14,22,.82);
+    --panel-border:rgba(255,255,255,.12); --text:#e8eef4; --dim:#9fb2c3;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#05080d;color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none}
+  #app{position:fixed;inset:0}
+  #app canvas{display:block}
+  .hidden{display:none !important}
+
+  /* ---------- generic overlay panels ---------- */
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:40}
+  .panel{background:var(--panel);border:1px solid var(--panel-border);border-radius:14px;
+    padding:26px 30px;backdrop-filter:blur(10px);box-shadow:0 20px 60px rgba(0,0,0,.55);max-width:92vw;max-height:88vh;overflow:auto}
+  .panel h2{font-size:22px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+  .btn{display:block;width:100%;margin:7px 0;padding:12px 18px;font-size:16px;letter-spacing:1px;color:var(--text);
+    background:rgba(255,255,255,.06);border:1px solid var(--panel-border);border-radius:8px;cursor:pointer;
+    transition:all .15s;text-align:center}
+  .btn:hover{background:rgba(255,179,0,.16);border-color:var(--accent);color:#fff;transform:translateY(-1px)}
+  .btn.primary{background:linear-gradient(135deg,rgba(255,179,0,.25),rgba(255,179,0,.08));border-color:var(--accent)}
+  .btn.danger:hover{background:rgba(220,60,60,.2);border-color:#e74c3c}
+  .btn:disabled{opacity:.4;cursor:default;transform:none}
+  .btn-row{display:flex;gap:10px}.btn-row .btn{flex:1}
+  .back-btn{margin-top:14px}
+
+  /* ---------- main menu ---------- */
+  #menu{background:linear-gradient(180deg,rgba(4,8,14,.55) 0%,rgba(4,8,14,.15) 40%,rgba(4,8,14,.72) 100%);justify-content:flex-end;padding-bottom:6vh}
+  #menu .title-wrap{text-align:center;margin-bottom:26px;pointer-events:none}
+  #menu h1{font-size:clamp(44px,8vw,92px);font-weight:900;letter-spacing:10px;line-height:1;
+    background:linear-gradient(180deg,#fff 30%,var(--accent) 90%);-webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 40px rgba(255,179,0,.25)}
+  #menu .subtitle{font-size:clamp(13px,2vw,19px);letter-spacing:8px;color:var(--accent2);text-transform:uppercase;margin-top:10px}
+  #menu .tagline{margin-top:8px;color:var(--dim);font-size:13px;letter-spacing:1px}
+  #menu .menu-panel{width:300px}
+  #menu .version{position:absolute;bottom:14px;right:18px;color:var(--dim);font-size:12px;letter-spacing:1px}
+  #menu .fps-tag{position:absolute;bottom:14px;left:18px;color:var(--dim);font-size:12px;letter-spacing:1px}
+
+  /* ---------- settings / controls / credits ---------- */
+  .setting-row{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:10px 0;font-size:15px}
+  .setting-row label{color:var(--dim);letter-spacing:.5px}
+  .setting-row select,.setting-row input[type=range]{accent-color:var(--accent)}
+  .setting-row select{background:#131a26;color:var(--text);border:1px solid var(--panel-border);border-radius:6px;padding:6px 10px;font-size:14px;min-width:150px}
+  .setting-row input[type=range]{width:170px}
+  .setting-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+  table.controls{border-collapse:collapse;font-size:14px}
+  table.controls td{padding:5px 14px 5px 0;color:var(--dim)}
+  table.controls td:first-child{color:var(--text);font-weight:600;white-space:nowrap}
+  .credits-text{font-size:14px;line-height:1.7;color:var(--dim);max-width:520px}
+  .credits-text b{color:var(--text)}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:20}
+  #hud .hud-box{position:absolute;background:rgba(8,12,20,.55);border:1px solid rgba(255,255,255,.1);
+    border-radius:10px;backdrop-filter:blur(6px);padding:8px 12px}
+  #minimap-wrap{left:16px;bottom:16px;padding:6px}
+  #minimap{display:block;width:190px;height:190px;border-radius:8px}
+  #top-right{right:16px;top:14px;text-align:right;min-width:190px}
+  #money{font-size:22px;font-weight:800;color:#7ee787;letter-spacing:1px}
+  #clock{font-size:14px;color:var(--dim);letter-spacing:2px}
+  #stars{font-size:20px;letter-spacing:3px;color:#ffd54a;margin-top:2px;text-shadow:0 0 8px rgba(255,213,74,.5)}
+  #stars .off{color:rgba(255,255,255,.18);text-shadow:none}
+  #objective{left:16px;top:14px;max-width:340px;font-size:14px;line-height:1.45}
+  #objective .obj-title{color:var(--accent);font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:12px;margin-bottom:3px}
+  #health-wrap{left:16px;bottom:224px;width:200px}
+  #health-wrap .lbl{font-size:11px;color:var(--dim);letter-spacing:2px;margin-bottom:4px}
+  .bar{height:10px;background:rgba(255,255,255,.12);border-radius:5px;overflow:hidden}
+  .bar > div{height:100%;border-radius:5px;transition:width .2s}
+  #health-fill{background:linear-gradient(90deg,#e74c3c,#f39c12,#7ee787);width:100%}
+  #speedo{right:16px;bottom:16px;text-align:right;min-width:170px}
+  #speed-val{font-size:40px;font-weight:900;line-height:1}
+  #speed-val small{font-size:14px;color:var(--dim);font-weight:400}
+  #gear{font-size:14px;color:var(--accent2);letter-spacing:3px}
+  #fuel-wrap{margin-top:6px}
+  #fuel-wrap .lbl{font-size:10px;color:var(--dim);letter-spacing:2px}
+  #fuel-fill{background:linear-gradient(90deg,#f39c12,#f1c40f);width:100%}
+  #veh-name{font-size:12px;color:var(--dim);letter-spacing:1px;margin-top:4px}
+  #prompt{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);font-size:16px;letter-spacing:.5px;
+    background:rgba(8,12,20,.7);border:1px solid var(--accent);border-radius:8px;padding:9px 18px;white-space:nowrap}
+  #prompt b{color:var(--accent)}
+  #notify{position:absolute;left:50%;top:16%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .3s}
+  #notify .n-title{font-size:30px;font-weight:900;letter-spacing:3px;color:var(--accent);text-shadow:0 2px 14px rgba(0,0,0,.8)}
+  #notify .n-sub{font-size:16px;color:#7ee787;margin-top:4px;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+  #dialogue{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);width:min(640px,90vw);
+    background:rgba(8,12,20,.85);border:1px solid var(--panel-border);border-left:4px solid var(--accent);
+    border-radius:10px;padding:14px 18px}
+  #dlg-name{color:var(--accent);font-weight:700;letter-spacing:1px;font-size:13px;text-transform:uppercase}
+  #dlg-text{font-size:16px;line-height:1.5;margin-top:4px;min-height:44px}
+  #dlg-hint{font-size:11px;color:var(--dim);margin-top:6px;text-align:right}
+  #busted-meter{position:absolute;left:50%;top:58%;transform:translateX(-50%);width:260px;text-align:center}
+  #busted-meter .lbl{font-size:12px;letter-spacing:3px;color:#ff6b6b;margin-bottom:5px}
+  #busted-fill{background:linear-gradient(90deg,#e74c3c,#ff6b6b);width:0%}
+  #fps{position:absolute;right:16px;top:120px;font-size:11px;color:var(--dim);letter-spacing:1px;background:none;border:none;padding:0}
+  #crosshair{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 0 6px rgba(0,0,0,.6)}
+  #damage-vignette{position:absolute;inset:0;box-shadow:inset 0 0 120px rgba(200,30,30,.55);opacity:0;transition:opacity .25s}
+
+  /* ---------- pause / map / missions / shop ---------- */
+  #pause .panel,#map-panel .panel,#missions-panel .panel,#shop-panel .panel{width:340px}
+  #map-panel .panel{width:min(860px,94vw)}
+  #worldmap{width:100%;height:min(62vh,560px);border-radius:8px;background:#0a1622}
+  #mission-list{font-size:14px;line-height:1.5}
+  #mission-list .m-done{color:var(--dim);text-decoration:line-through}
+  #mission-list .m-cur{color:var(--accent);font-weight:700}
+  #mission-list .m-next{color:var(--text)}
+  #shop-items .shop-item{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0;
+    background:rgba(255,255,255,.05);border:1px solid var(--panel-border);border-radius:8px;padding:10px 12px}
+  #shop-items .shop-item .si-name{font-size:15px}
+  #shop-items .shop-item .si-desc{font-size:12px;color:var(--dim)}
+  #shop-items .shop-item button{background:rgba(255,179,0,.18);border:1px solid var(--accent);color:#fff;
+    border-radius:6px;padding:7px 14px;cursor:pointer;font-size:14px;white-space:nowrap}
+  #shop-items .shop-item button:hover{background:rgba(255,179,0,.35)}
+  #shop-items .shop-item button:disabled{opacity:.4;cursor:default}
+
+  /* ---------- busted / wasted ---------- */
+  .end-overlay{background:rgba(5,5,10,.55);z-index:60}
+  .end-overlay h1{font-size:clamp(50px,9vw,110px);font-weight:900;letter-spacing:14px}
+  #overlay-busted h1{color:#ff5252;text-shadow:0 0 50px rgba(255,60,60,.5)}
+  #overlay-wasted h1{color:#b0bec5;text-shadow:0 0 50px rgba(150,160,170,.4)}
+  .end-overlay p{color:var(--dim);letter-spacing:2px;margin-top:10px;font-size:15px}
+
+  /* ---------- loading ---------- */
+  #loading{background:#05080d;z-index:100}
+  #loading .l-title{font-size:30px;font-weight:900;letter-spacing:8px;color:var(--accent)}
+  #loading .l-sub{color:var(--dim);margin-top:12px;letter-spacing:2px;font-size:13px}
+  #loading .l-bar{width:280px;height:6px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:22px;overflow:hidden}
+  #loading .l-fill{height:100%;width:0%;background:var(--accent);transition:width .2s}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- ============ LOADING ============ -->
+<div id="loading" class="overlay">
+  <div class="l-title">VESPER BAY</div>
+  <div class="l-sub" id="loading-text">Building the city…</div>
+  <div class="l-bar"><div class="l-fill" id="loading-fill"></div></div>
+</div>
+
+<!-- ============ MAIN MENU ============ -->
+<div id="menu" class="overlay hidden">
+  <div class="title-wrap">
+    <h1>VESPER BAY</h1>
+    <div class="subtitle">The City Never Sleeps</div>
+    <div class="tagline">An open-world crime action experience — drive, explore, outrun the VPD.</div>
+  </div>
+  <div class="panel menu-panel">
+    <button class="btn primary" id="btn-new">New Game</button>
+    <button class="btn" id="btn-continue">Continue</button>
+    <button class="btn" id="btn-settings">Settings</button>
+    <button class="btn" id="btn-controls">Controls</button>
+    <button class="btn" id="btn-credits">Credits</button>
+  </div>
+  <div class="fps-tag">WebGL · Three.js · target 30–40 fps</div>
+  <div class="version">v1.0 · Vesper Bay Interactive</div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div id="settings-panel" class="overlay hidden">
+  <div class="panel" style="width:420px">
+    <h2>Settings</h2>
+    <div class="setting-row"><label>Graphics preset</label>
+      <select id="set-quality"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></div>
+    <div class="setting-row"><label>Traffic density</label>
+      <select id="set-traffic"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></div>
+    <div class="setting-row"><label>Pedestrian density</label>
+      <select id="set-peds"><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></div>
+    <div class="setting-row"><label>Weather</label>
+      <select id="set-weather"><option>Auto</option><option>Clear</option><option>Cloudy</option><option>Rain</option><option>Storm</option><option>Fog</option></select></div>
+    <div class="setting-row"><label>Music volume</label><input type="range" id="set-music" min="0" max="100" value="50"></div>
+    <div class="setting-row"><label>SFX volume</label><input type="range" id="set-sfx" min="0" max="100" value="80"></div>
+    <div class="setting-row"><label>Camera sensitivity</label><input type="range" id="set-sens" min="20" max="250" value="100"></div>
+    <div class="setting-row"><label>Invert Y</label><input type="checkbox" id="set-invert"></div>
+    <button class="btn danger" id="btn-reset-save">Erase Save Data</button>
+    <button class="btn back-btn" id="btn-settings-back">Back</button>
+  </div>
+</div>
+
+<!-- ============ CONTROLS ============ -->
+<div id="controls-panel" class="overlay hidden">
+  <div class="panel">
+    <h2>Controls</h2>
+    <table class="controls">
+      <tr><td>W A S D</td><td>Move / Drive</td></tr>
+      <tr><td>Mouse</td><td>Camera (click game to lock)</td></tr>
+      <tr><td>Shift</td><td>Sprint</td></tr>
+      <tr><td>Space</td><td>Jump / Handbrake</td></tr>
+      <tr><td>E</td><td>Enter / Exit vehicle · Interact · Talk</td></tr>
+      <tr><td>F</td><td>Headlights</td></tr>
+      <tr><td>H</td><td>Horn</td></tr>
+      <tr><td>C</td><td>Camera view</td></tr>
+      <tr><td>R</td><td>Roadside fuel assist ($50)</td></tr>
+      <tr><td>M</td><td>City map</td></tr>
+      <tr><td>Esc / P</td><td>Pause menu</td></tr>
+      <tr><td>Gamepad</td><td>Left stick move · Right stick camera · RT/LT drive · A interact · Start pause</td></tr>
+    </table>
+    <button class="btn back-btn" id="btn-controls-back">Back</button>
+  </div>
+</div>
+
+<!-- ============ CREDITS ============ -->
+<div id="credits-panel" class="overlay hidden">
+  <div class="panel">
+    <h2>Credits</h2>
+    <div class="credits-text">
+      <b>VESPER BAY: The City Never Sleeps</b><br>
+      An original open-world crime action game built for the browser with Three.js / WebGL.<br><br>
+      <b>Game Director · Technical Director · Systems Architecture</b> — Vesper Bay Interactive<br>
+      <b>World, Traffic, Police &amp; Mission Systems</b> — Engine Team<br>
+      <b>Art Direction</b> — Procedural city generation (all geometry &amp; textures generated at runtime)<br>
+      <b>Audio</b> — Synthesized soundscape (Web Audio API)<br><br>
+      All characters, brands, locations and story are original works of fiction.<br>
+      No third-party game assets, maps, music or recordings were used.
+    </div>
+    <button class="btn back-btn" id="btn-credits-back">Back</button>
+  </div>
+</div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden">
+  <div id="damage-vignette"></div>
+  <div id="crosshair"></div>
+  <div id="objective" class="hud-box hidden"><div class="obj-title" id="obj-title">Objective</div><div id="obj-text"></div></div>
+  <div id="top-right" class="hud-box">
+    <div id="money">$500</div>
+    <div id="clock">10:00</div>
+    <div id="stars"></div>
+  </div>
+  <div id="health-wrap" class="hud-box"><div class="lbl">HEALTH</div><div class="bar"><div id="health-fill"></div></div></div>
+  <div id="minimap-wrap" class="hud-box"><canvas id="minimap" width="190" height="190"></canvas></div>
+  <div id="speedo" class="hud-box hidden">
+    <div id="speed-val">0 <small>km/h</small></div>
+    <div id="gear">D</div>
+    <div id="fuel-wrap"><div class="lbl">FUEL</div><div class="bar"><div id="fuel-fill"></div></div></div>
+    <div id="veh-name"></div>
+  </div>
+  <div id="prompt" class="hidden"></div>
+  <div id="notify"><div class="n-title"></div><div class="n-sub"></div></div>
+  <div id="dialogue" class="hidden"><div id="dlg-name"></div><div id="dlg-text"></div><div id="dlg-hint">[E] Continue</div></div>
+  <div id="busted-meter" class="hidden"><div class="lbl">BUSTED</div><div class="bar"><div id="busted-fill"></div></div></div>
+  <div id="fps"></div>
+</div>
+
+<!-- ============ PAUSE ============ -->
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2>Paused</h2>
+    <button class="btn primary" id="btn-resume">Resume</button>
+    <button class="btn" id="btn-map">City Map</button>
+    <button class="btn" id="btn-missions">Missions</button>
+    <button class="btn" id="btn-pause-settings">Settings</button>
+    <button class="btn" id="btn-save">Save Game</button>
+    <button class="btn danger" id="btn-mainmenu">Main Menu</button>
+  </div>
+</div>
+
+<!-- ============ MAP ============ -->
+<div id="map-panel" class="overlay hidden">
+  <div class="panel">
+    <h2>Vesper Bay — City Map</h2>
+    <canvas id="worldmap" width="820" height="560"></canvas>
+    <button class="btn back-btn" id="btn-map-back">Back</button>
+  </div>
+</div>
+
+<!-- ============ MISSIONS ============ -->
+<div id="missions-panel" class="overlay hidden">
+  <div class="panel">
+    <h2>Missions</h2>
+    <div id="mission-list"></div>
+    <button class="btn back-btn" id="btn-missions-back">Back</button>
+  </div>
+</div>
+
+<!-- ============ SHOP ============ -->
+<div id="shop-panel" class="overlay hidden">
+  <div class="panel">
+    <h2 id="shop-title">Shop</h2>
+    <div id="shop-items"></div>
+    <button class="btn back-btn" id="btn-shop-close">Close</button>
+  </div>
+</div>
+
+<!-- ============ BUSTED / WASTED ============ -->
+<div id="overlay-busted" class="overlay end-overlay hidden"><h1>BUSTED</h1><p id="busted-sub"></p></div>
+<div id="overlay-wasted" class="overlay end-overlay hidden"><h1>WASTED</h1><p id="wasted-sub"></p></div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
